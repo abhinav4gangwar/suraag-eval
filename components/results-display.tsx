@@ -127,7 +127,7 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
               </svg>
               <div>
                 <p className="text-sm text-purple-700 font-medium">Components</p>
-                <p className="text-lg font-semibold text-purple-900">{results.openai_usage.length}</p>
+                <p className="text-lg font-semibold text-purple-900">{results.openai_usage}</p>
               </div>
             </div>
           </div>
@@ -144,7 +144,7 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
       </Card>
 
       {/* Source Documents (Debug Mode) */}
-      {debugMode && results.merged_results.length > 0 && (
+      {debugMode && (
         <Card>
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
@@ -156,7 +156,7 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
                   d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 />
               </svg>
-              Source Documents ({results.merged_results.length})
+              Source Documents ({results.merged_results})
             </CardTitle>
           </CardHeader>
           <CardContent>
