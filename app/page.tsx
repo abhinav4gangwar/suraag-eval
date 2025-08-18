@@ -44,7 +44,7 @@ export default function HomePage() {
     setResults(null)
 
     try {
-      const apiBaseUrl = "/api/global_search"
+      const apiBaseUrl = "/api"
       const apiUrl = apiBaseUrl ? `${apiBaseUrl}/global_search` : "/global_search"
 
       const response = await fetch(apiUrl, {
