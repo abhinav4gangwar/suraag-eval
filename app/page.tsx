@@ -38,7 +38,7 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null)
   const [debugMode, setDebugMode] = useState(false)
 
-  const handleSearch = async (query: string, debug: boolean) => {
+  const handleSearch = async (text: string, debug: boolean) => {
     setIsLoading(true)
     setError(null)
     setResults(null)
@@ -52,7 +52,7 @@ export default function HomePage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ query, debug }),
+        body: JSON.stringify({ text, debug }),
       })
 
       if (!response.ok) {
