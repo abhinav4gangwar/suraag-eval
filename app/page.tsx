@@ -44,7 +44,10 @@ export default function HomePage() {
     setResults(null)
 
     try {
-      const response = await fetch("/global_search", {
+      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || ""
+      const apiUrl = apiBaseUrl ? `${apiBaseUrl}/global_search` : "/global_search"
+
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
