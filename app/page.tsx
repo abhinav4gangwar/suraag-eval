@@ -44,7 +44,7 @@ export default function HomePage() {
     setResults(null)
 
     try {
-      const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || ""
+      const apiBaseUrl = "http://210.89.37.6:8000"
       const apiUrl = apiBaseUrl ? `${apiBaseUrl}/global_search` : "/global_search"
 
       const response = await fetch(apiUrl, {
