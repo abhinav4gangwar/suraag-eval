@@ -66,7 +66,7 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
   }
 
   const totalCost = results.openai_usage.reduce((sum, usage) => {
-    return sum + Number.parseFloat(usage.cost.replace("$", ""))
+    return sum + Number.parseFloat(usage.cost)
   }, 0)
 
   return (
