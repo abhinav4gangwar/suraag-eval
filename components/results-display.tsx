@@ -160,11 +160,11 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            {/* <div className="space-y-4">
               {results.merged_results.map((doc, index) => (
                 <SourceDocumentCard key={doc.doc_id} doc={doc} index={index} />
               ))}
-            </div>
+            </div> */}
           </CardContent>
         </Card>
       )}
