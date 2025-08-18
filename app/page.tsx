@@ -44,7 +44,9 @@ export default function HomePage() {
     setResults(null)
 
     try {
-      const apiBaseUrl = "/api"
+      const apiBaseUrl = process.env.NEXT_PUBLIC_PROJ_ENV == 'local' ? 'http://localhost:8000' : "/api"
+      console.log("--------------------------------")
+      console.log(apiBaseUrl)
       const apiUrl = apiBaseUrl ? `${apiBaseUrl}/global_search` : "/global_search"
 
       const response = await fetch(apiUrl, {

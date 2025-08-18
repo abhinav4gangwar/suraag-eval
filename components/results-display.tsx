@@ -1,11 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Copy, ChevronDown, ChevronRight, Clock, DollarSign, Zap } from "lucide-react"
+import { Copy, ChevronDown, ChevronRight, Clock, DollarSign, Zap, AlertTriangle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import type { SearchResponse, OpenAIUsage, SourceDocument } from "@/app/page"
 
@@ -34,6 +34,7 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
   }
 
   const formatAnswer = (answer: string) => {
+    if (!answer) return null
     return answer.split("\n").map((line, index) => {
       if (line.startsWith("# ")) {
         return (
@@ -65,9 +66,40 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
     })
   }
 
-  const totalCost = results.openai_usage.reduce((sum, usage) => {
-    return sum + Number.parseFloat(usage.cost)
+  // FIX 1: Calculate totalCost safely, ignoring items with errors.
+  const totalCost = (results.openai_usage || []).reduce((sum, usage) => {
+    const cost = usage.cost ? Number.parseFloat(usage.cost) : 0
+    return sum + cost
   }, 0)
+
+  // FIX 2: Create merged_results by combining and deduplicating semantic and bm25 results.
+  const merged_results = useMemo(() => {
+    const allDocs = new Map<string, SourceDocument>()
+
+    // Flatten results from semantic search
+    if (results.semantic_results) {
+      results.semantic_results.forEach(result => {
+        result.hits?.forEach(hit => {
+          if (hit.doc_id && !allDocs.has(hit.doc_id)) {
+            allDocs.set(hit.doc_id, hit)
+          }
+        })
+      })
+    }
+    
+    // Flatten results from bm25 search
+    if (results.bm25_results) {
+      results.bm25_results.forEach(result => {
+        result.hits?.forEach(hit => {
+          if (hit.doc_id && !allDocs.has(hit.doc_id)) {
+            allDocs.set(hit.doc_id, hit)
+          }
+        })
+      })
+    }
+
+    return Array.from(allDocs.values())
+  }, [results.semantic_results, results.bm25_results])
 
   return (
     <div className="space-y-6">
@@ -106,7 +138,10 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
               <Clock className="w-5 h-5 text-blue-600" />
               <div>
                 <p className="text-sm text-blue-700 font-medium">Processing Time</p>
-                <p className="text-lg font-semibold text-blue-900">{results.total_time_ms}ms</p>
+                {/* FIX 3: Handle null time */}
+                <p className="text-lg font-semibold text-blue-900">
+                  {results.total_time_ms ? `${results.total_time_ms}ms` : "N/A"}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg">
@@ -117,17 +152,20 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
               </div>
             </div>
             <div className="flex items-center gap-3 p-3 bg-purple-50 rounded-lg">
-              <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-                />
-              </svg>
+               <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                 <path
+                   strokeLinecap="round"
+                   strokeLinejoin="round"
+                   strokeWidth={2}
+                   d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                 />
+               </svg>
               <div>
                 <p className="text-sm text-purple-700 font-medium">Components</p>
-                <p className="text-lg font-semibold text-purple-900">{results.openai_usage}</p>
+                {/* FIX 4: Display the count of components, not the object */}
+                <p className="text-lg font-semibold text-purple-900">
+                  {(results.openai_usage || []).length}
+                </p>
               </div>
             </div>
           </div>
@@ -135,7 +173,7 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
           <div className="space-y-3">
             <h4 className="font-medium text-slate-900">OpenAI Usage Breakdown</h4>
             <div className="space-y-2">
-              {results.openai_usage.map((usage, index) => (
+              {(results.openai_usage || []).map((usage, index) => (
                 <UsageCard key={index} usage={usage} />
               ))}
             </div>
@@ -144,7 +182,8 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
       </Card>
 
       {/* Source Documents (Debug Mode) */}
-      {debugMode && (
+      {/* FIX 5: Use the newly created `merged_results` array */}
+      {debugMode && merged_results.length > 0 && (
         <Card>
           <CardHeader className="pb-4">
             <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
@@ -156,15 +195,15 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
                   d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                 />
               </svg>
-              Source Documents ({results.merged_results})
+              Source Documents ({merged_results.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {/* <div className="space-y-4">
-              {results.merged_results.map((doc, index) => (
-                <SourceDocumentCard key={doc.doc_id} doc={doc} index={index} />
+            <div className="space-y-4">
+              {merged_results.map((doc, index) => (
+                <SourceDocumentCard key={doc.doc_id || index} doc={doc} index={index} />
               ))}
-            </div> */}
+            </div>
           </CardContent>
         </Card>
       )}
@@ -172,7 +211,24 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
   )
 }
 
+// FIX 6: Modify UsageCard to handle error states gracefully.
 function UsageCard({ usage }: { usage: OpenAIUsage }) {
+  if (usage.error) {
+    return (
+      <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
+        <div className="flex items-center gap-3">
+          <AlertTriangle className="w-4 h-4 text-red-600" />
+          <Badge variant="destructive" className="font-mono text-xs">
+            {usage.component}
+          </Badge>
+          <div className="text-sm text-red-700 truncate" title={usage.error}>
+            Error: {usage.error}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
       <div className="flex items-center gap-3">
@@ -195,40 +251,48 @@ function UsageCard({ usage }: { usage: OpenAIUsage }) {
   )
 }
 
+
 function SourceDocumentCard({ doc, index }: { doc: SourceDocument; index: number }) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [showFullText, setShowFullText] = useState(false)
 
-  const truncatedText = doc.text.length > 200 ? doc.text.slice(0, 200) + "..." : doc.text
-  const displayText = showFullText ? doc.text : truncatedText
+  // Add defensive checks for potentially missing data
+  const text = doc.text || ""
+  const metadata = doc.metadata || {}
+  const truncatedText = text.length > 200 ? text.slice(0, 200) + "..." : text
+  const displayText = showFullText ? text : truncatedText
 
   return (
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
       <CollapsibleTrigger asChild>
         <Button variant="ghost" className="w-full justify-between p-3 h-auto">
-          <div className="flex items-center gap-3">
-            {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-            <div className="text-left">
+          <div className="flex items-center gap-3 text-left">
+            {isExpanded ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
+            <div className="flex-grow">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-xs">
-                  {doc.metadata.company_ticker}
-                </Badge>
-                <span className="font-medium text-slate-900">{doc.metadata.company_name}</span>
+                {metadata.company_ticker && (
+                    <Badge variant="outline" className="text-xs">
+                        {metadata.company_ticker}
+                    </Badge>
+                )}
+                <span className="font-medium text-slate-900">{metadata.company_name || "Unknown Company"}</span>
               </div>
-              <div className="text-sm text-slate-600">
-                {doc.metadata.call_date} • {doc.metadata.speaker_name}
+              <div className="text-sm text-slate-600 mt-1">
+                {metadata.call_date} • {metadata.speaker_name || "Unknown Speaker"}
               </div>
             </div>
           </div>
-          <Badge variant="secondary" className="ml-2">
-            {(doc.score * 100).toFixed(1)}% match
-          </Badge>
+          {doc.score && (
+             <Badge variant="secondary" className="ml-2 whitespace-nowrap">
+                {(doc.score * 100).toFixed(1)}% match
+             </Badge>
+          )}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3 pb-3">
         <div className="mt-3 p-3 bg-slate-50 rounded-lg">
-          <p className="text-sm text-slate-700 leading-relaxed">{displayText}</p>
-          {doc.text.length > 200 && (
+          <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{displayText}</p>
+          {text.length > 200 && (
             <Button
               variant="link"
               size="sm"
