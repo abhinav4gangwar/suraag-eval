@@ -1,0 +1,47 @@
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg">
+              <Clock className="w-5 h-5 text-blue-600" />
+              <div>
+                <p className="text-sm text-blue-700 font-medium">Processing Time</p>
+                {/* FIX 3: Handle null time */}
+                <p className="text-lg font-semibold text-blue-900">
+                  {results.total_time_ms ? `${results.total_time_ms}ms` : "N/A"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg">
+              <DollarSign className="w-5 h-5 text-green-600" />
+              <div>
+                <p className="text-sm text-green-700 font-medium">Total Cost</p>
+                <p className="text-lg font-semibold text-green-900">${totalCost.toFixed(6)}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 p-3 bg-purple-50 rounded-lg">
+               <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                 <path
+                   strokeLinecap="round"
+                   strokeLinejoin="round"
+                   strokeWidth={2}
+                   d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                 />
+               </svg>
+              <div>
+                <p className="text-sm text-purple-700 font-medium">Components</p>
+                {/* FIX 4: Display the count of components, not the object */}
+                <p className="text-lg font-semibold text-purple-900">
+                  {(results.openai_usage || []).length}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h4 className="font-medium text-slate-900">OpenAI Usage Breakdown</h4>
+            <div className="space-y-2">
+              {(results.openai_usage || []).map((usage, index) => (
+                <UsageCard key={index} usage={usage} />
+              ))}
+            </div>
+          </div>
+        </CardContent>
