@@ -7,7 +7,15 @@ import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Copy, ChevronDown, ChevronRight, Clock, DollarSign, Zap, AlertTriangle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { SourcePopup } from "@/components/source-popup"
 import type { SearchResponse, OpenAIUsage, SourceDocument } from "@/app/page"
+
+interface SourceReference {
+  id: string
+  filename: string
+  entryId: string
+  displayText: string
+}
 
 interface ResultsDisplayProps {
   results: SearchResponse
@@ -16,6 +24,77 @@ interface ResultsDisplayProps {
 
 export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
   const { toast } = useToast()
+  const [selectedSource, setSelectedSource] = useState<{ filename: string; entryId: string } | null>(null)
+
+  // Parse sources once using useMemo to avoid re-renders
+  const sourceReferences = useMemo(() => {
+    if (!results.answer) return []
+
+    const sources: SourceReference[] = []
+    const sourceMap = new Map<string, number>()
+    let sourceCounter = 1
+
+    // Debug: Let's see what we're working with
+    console.log("Answer text:", results.answer.substring(0, 500))
+
+    // Pattern 1: "Source=/path/to/file.jsonl" format (test format)
+    const sourcePattern1 = /Source=([^,\n]+)/g
+    
+    // Pattern 2: "(flattened_20250815_140611_part_6.jsonl)" format (actual response format)
+    const sourcePattern2 = /\(([^)]+\.jsonl)\)/g
+
+    let match
+    const answerCopy = results.answer
+
+    // Try pattern 1 first (Source= format)
+    while ((match = sourcePattern1.exec(answerCopy)) !== null) {
+      const sourcePath = match[1].trim()
+      
+      console.log(`Found source path (pattern 1): ${sourcePath}`)
+
+      if (sourcePath && sourcePath !== 'None') {
+        const filename = sourcePath.split('/').pop()
+        if (filename && filename.endsWith('.jsonl')) {
+          if (!sourceMap.has(filename)) {
+            sourceMap.set(filename, sourceCounter)
+
+            sources.push({
+              id: sourceCounter.toString(),
+              filename,
+              entryId: filename.replace('.jsonl', '_sample_1'), // Default entry ID
+              displayText: filename
+            })
+            sourceCounter++
+          }
+        }
+      }
+    }
+
+    // Try pattern 2 (parentheses format)
+    while ((match = sourcePattern2.exec(answerCopy)) !== null) {
+      const filename = match[1].trim()
+      
+      console.log(`Found source filename (pattern 2): ${filename}`)
+
+      if (filename && filename.endsWith('.jsonl')) {
+        if (!sourceMap.has(filename)) {
+          sourceMap.set(filename, sourceCounter)
+
+          sources.push({
+            id: sourceCounter.toString(),
+            filename,
+            entryId: filename.replace('.jsonl', '_sample_1'), // Default entry ID
+            displayText: filename
+          })
+          sourceCounter++
+        }
+      }
+    }
+
+    console.log("Parsed sources:", sources)
+
+    return sources
+  }, [results.answer])
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -35,35 +114,121 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
 
   const formatAnswer = (answer: string) => {
     if (!answer) return null
-    return answer.split("\n").map((line, index) => {
-      if (line.startsWith("# ")) {
-        return (
-          <h2 key={index} className="text-xl font-semibold text-slate-900 mt-4 mb-2">
-            {line.slice(2)}
-          </h2>
-        )
-      } else if (line.startsWith("## ")) {
-        return (
-          <h3 key={index} className="text-lg font-medium text-slate-800 mt-3 mb-2">
-            {line.slice(3)}
-          </h3>
-        )
-      } else if (line.startsWith("- ")) {
-        return (
-          <li key={index} className="ml-4 text-slate-700">
-            {line.slice(2)}
-          </li>
-        )
-      } else if (line.trim() === "") {
-        return <br key={index} />
-      } else {
-        return (
-          <p key={index} className="text-slate-700 leading-relaxed">
-            {line}
-          </p>
-        )
-      }
+
+    // Use the memoized sourceReferences
+    const sources = sourceReferences
+
+    // Replace source references with numbered links
+    let processedAnswer = answer
+    sources.forEach((source) => {
+      const sourceNumber = parseInt(source.id)
+
+      // Replace "Source=/path/to/file.jsonl" with [number] (pattern 1)
+      const sourcePattern1 = new RegExp(`Source=([^,\\n]*${source.filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^,\\n]*)`, 'g')
+      processedAnswer = processedAnswer.replace(sourcePattern1, `[${sourceNumber}]`)
+
+      // Replace "(flattened_20250815_140611_part_6.jsonl)" with [number] (pattern 2)
+      const sourcePattern2 = new RegExp(`\\(([^)]*${source.filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^)]*)\\)`, 'g')
+      processedAnswer = processedAnswer.replace(sourcePattern2, `[${sourceNumber}]`)
     })
+
+    return (
+      <div>
+        {processedAnswer.split("\n").map((line, index) => {
+          if (line.startsWith("# ")) {
+            return (
+              <h2 key={index} className="text-xl font-semibold text-gray-900 mt-4 mb-2">
+                {line.slice(2)}
+              </h2>
+            )
+          } else if (line.startsWith("## ")) {
+            return (
+              <h3 key={index} className="text-lg font-medium text-gray-800 mt-3 mb-2">
+                {line.slice(3)}
+              </h3>
+            )
+          } else if (line.startsWith("- ")) {
+            // Process numbered source references in list items
+            const processedLine = line.slice(2)
+            const parts = processedLine.split(/(\[\d+\])/)
+
+            return (
+              <li key={index} className="ml-4 text-gray-700 mb-2">
+                {parts.map((part, partIndex) => {
+                  const linkMatch = part.match(/^\[(\d+)\]$/)
+                  if (linkMatch) {
+                    const sourceIndex = parseInt(linkMatch[1]) - 1
+                    const source = sources[sourceIndex]
+                    if (source) {
+                      return (
+                        <button
+                          key={partIndex}
+                          onClick={() => setSelectedSource({ filename: source.filename, entryId: source.entryId })}
+                          className="inline-flex items-center text-blue-600 hover:text-blue-800 underline cursor-pointer mx-1"
+                        >
+                          [{linkMatch[1]}]
+                        </button>
+                      )
+                    }
+                  }
+                  return <span key={partIndex}>{part}</span>
+                })}
+              </li>
+            )
+          } else if (line.trim() === "") {
+            return <br key={index} />
+          } else {
+            // Process numbered source references in paragraphs
+            const parts = line.split(/(\[\d+\])/)
+
+            return (
+              <p key={index} className="text-gray-700 leading-relaxed mb-2">
+                {parts.map((part, partIndex) => {
+                  const linkMatch = part.match(/^\[(\d+)\]$/)
+                  if (linkMatch) {
+                    const sourceIndex = parseInt(linkMatch[1]) - 1
+                    const source = sources[sourceIndex]
+                    if (source) {
+                      return (
+                        <button
+                          key={partIndex}
+                          onClick={() => setSelectedSource({ filename: source.filename, entryId: source.entryId })}
+                          className="inline-flex items-center text-blue-600 hover:text-blue-800 underline cursor-pointer mx-1"
+                        >
+                          [{linkMatch[1]}]
+                        </button>
+                      )
+                    }
+                  }
+                  return <span key={partIndex}>{part}</span>
+                })}
+              </p>
+            )
+          }
+        })}
+
+        {/* Sources section */}
+        {sources.length > 0 && (
+          <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+            <h4 className="text-sm font-medium text-gray-900 mb-3">References:</h4>
+            <div className="space-y-2">
+              {sources.map((source, index) => (
+                <div key={source.id} className="flex items-center gap-2 text-sm">
+                  <span className="text-gray-600">[{index + 1}]</span>
+                  <button
+                    onClick={() => setSelectedSource({ filename: source.filename, entryId: source.entryId })}
+                    className="text-blue-600 hover:text-blue-800 underline"
+                  >
+                    {source.filename}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+      </div>
+    )
   }
 
   // FIX 1: Calculate totalCost safely, ignoring items with errors.
@@ -104,15 +269,15 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
   return (
     <div className="space-y-6">
       {/* Answer Section */}
-      <Card>
+      <Card className="border-gray-200">
         <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-semibold text-slate-900">Answer</CardTitle>
+            <CardTitle className="text-lg font-semibold text-gray-900">Answer</CardTitle>
             <Button
               variant="outline"
               size="sm"
               onClick={() => copyToClipboard(results.answer)}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 border-gray-300 text-gray-700 hover:bg-gray-50"
             >
               <Copy className="w-4 h-4" />
               Copy
@@ -120,28 +285,28 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="prose prose-slate max-w-none">{formatAnswer(results.answer)}</div>
+          <div className="prose prose-gray max-w-none">{formatAnswer(results.answer)}</div>
         </CardContent>
       </Card>
 
       {/* Metrics Panel */}
-      <Card>
+      {/* <Card className="border-gray-200">
         <CardHeader className="pb-4">
-          <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-            <Zap className="w-5 h-5 text-blue-600" />
+          <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+            <Zap className="w-5 h-5 text-gray-600" />
             Performance Metrics
           </CardTitle>
         </CardHeader>
 
-      </Card>
+      </Card> */}
 
       {/* Source Documents (Debug Mode) */}
       {/* FIX 5: Use the newly created `merged_results` array */}
       {debugMode && merged_results.length > 0 && (
-        <Card>
+        <Card className="border-gray-200">
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-              <svg className="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <CardTitle className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -161,6 +326,14 @@ export function ResultsDisplay({ results, debugMode }: ResultsDisplayProps) {
           </CardContent>
         </Card>
       )}
+
+      {/* Source Popup */}
+      <SourcePopup
+        isOpen={selectedSource !== null}
+        onClose={() => setSelectedSource(null)}
+        sourceFile={selectedSource?.filename || ""}
+        entryId={selectedSource?.entryId || ""}
+      />
     </div>
   )
 }
@@ -184,12 +357,12 @@ function UsageCard({ usage }: { usage: OpenAIUsage }) {
   }
 
   return (
-    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
       <div className="flex items-center gap-3">
         <Badge variant="secondary" className="font-mono text-xs">
           {usage.component}
         </Badge>
-        <div className="text-sm text-slate-600">
+        <div className="text-sm text-gray-600">
           <span className="font-medium">{usage.prompt_tokens}</span> prompt +
           <span className="font-medium"> {usage.completion_tokens}</span> completion
           {usage.cached_tokens > 0 && (
@@ -200,7 +373,7 @@ function UsageCard({ usage }: { usage: OpenAIUsage }) {
           )}
         </div>
       </div>
-      <div className="text-sm font-medium text-slate-900">{usage.cost}</div>
+      <div className="text-sm font-medium text-gray-900">{usage.cost}</div>
     </div>
   )
 }
@@ -219,39 +392,39 @@ function SourceDocumentCard({ doc, index }: { doc: SourceDocument; index: number
   return (
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
       <CollapsibleTrigger asChild>
-        <Button variant="ghost" className="w-full justify-between p-3 h-auto">
+        <Button variant="ghost" className="w-full justify-between p-3 h-auto hover:bg-gray-50">
           <div className="flex items-center gap-3 text-left">
             {isExpanded ? <ChevronDown className="w-4 h-4 flex-shrink-0" /> : <ChevronRight className="w-4 h-4 flex-shrink-0" />}
             <div className="flex-grow">
               <div className="flex items-center gap-2">
                 {metadata.company_ticker && (
-                    <Badge variant="outline" className="text-xs">
+                    <Badge variant="outline" className="text-xs border-gray-300">
                         {metadata.company_ticker}
                     </Badge>
                 )}
-                <span className="font-medium text-slate-900">{metadata.company_name || "Unknown Company"}</span>
+                <span className="font-medium text-gray-900">{metadata.company_name || "Unknown Company"}</span>
               </div>
-              <div className="text-sm text-slate-600 mt-1">
+              <div className="text-sm text-gray-600 mt-1">
                 {metadata.call_date} • {metadata.speaker_name || "Unknown Speaker"}
               </div>
             </div>
           </div>
           {doc.score && (
-             <Badge variant="secondary" className="ml-2 whitespace-nowrap">
+             <Badge variant="secondary" className="ml-2 whitespace-nowrap bg-gray-100 text-gray-700">
                 {(doc.score * 100).toFixed(1)}% match
              </Badge>
           )}
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="px-3 pb-3">
-        <div className="mt-3 p-3 bg-slate-50 rounded-lg">
-          <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{displayText}</p>
+        <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+          <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{displayText}</p>
           {text.length > 200 && (
             <Button
               variant="link"
               size="sm"
               onClick={() => setShowFullText(!showFullText)}
-              className="mt-2 p-0 h-auto text-blue-600"
+              className="mt-2 p-0 h-auto text-gray-600 hover:text-gray-900"
             >
               {showFullText ? "Show less" : "Show more"}
             </Button>

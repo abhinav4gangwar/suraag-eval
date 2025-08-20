@@ -1,30 +1,93 @@
-# Empty conversation
+# Suraag Eval - Earnings Call Analysis Platform
 
-*Automatically synced with your [v0.app](https://v0.app) deployments*
+A Next.js application for analyzing earnings call transcripts with AI-powered search and source linking capabilities.
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/abhinav4gangwars-projects/v0-empty-conversation)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/projects/yvJUYOcoq3G)
+## Features
 
-## Overview
+### Source Linking System
+The application automatically converts source references in two formats into clickable hyperlinks `[1]`, `[2]`, etc.
 
-This repository will stay in sync with your deployed chats on [v0.app](https://v0.app).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.app](https://v0.app).
+#### Supported Formats:
+1. **Format 1**: `Source=/path/to/file.jsonl` (test format)
+2. **Format 2**: `(flattened_20250815_140611_part_6.jsonl)` (actual response format)
 
-## Deployment
+#### How it works:
+1. **Source Detection**: The system parses answers to find both source formats
+2. **Hyperlink Generation**: Each unique source file gets a numbered reference `[1]`, `[2]`, etc.
+3. **Source Popup**: Clicking a hyperlink opens a popup showing:
+   - Company information (name, ticker, date)
+   - Speaker details
+   - The specific text content
+   - A "View Full Document" button
+4. **Full Document View**: The "View Full Document" button opens a dedicated page showing the complete earnings call transcript
 
-Your project is live at:
+#### Example Output:
+**Format 1:**
+```
+- Source: DIXON 2024-01-31 Atul Lall, Source=/path/to/flattened_20250815_140611_part_1.jsonl
+```
 
-**[https://vercel.com/abhinav4gangwars-projects/v0-empty-conversation](https://vercel.com/abhinav4gangwars-projects/v0-empty-conversation)**
+**Format 2:**
+```
+- Source: MACPOWER 2024-08-14 (flattened_20250815_140611_part_6.jsonl)
+```
 
-## Build your app
+Both become:
+```
+- Source: DIXON 2024-01-31 Atul Lall, [1]
+- Source: MACPOWER 2024-08-14 [2]
+```
 
-Continue building your app on:
+### File Structure
+- **`/public/chunks/`**: Contains JSONL files with earnings call data
+- **`/app/earnings-call/[ticker]/[date]/`**: Dynamic routes for viewing full transcripts
+- **`/components/source-popup.tsx`**: Handles source popup display
+- **`/components/results-display.tsx`**: Processes and displays search results with source links
 
-**[https://v0.app/chat/projects/yvJUYOcoq3G](https://v0.app/chat/projects/yvJUYOcoq3G)**
+### JSONL Format
+Each line in the JSONL files contains:
+```json
+{
+  "id": "unique_id",
+  "text": "transcript text content",
+  "metadata": {
+    "company_name": "Company Name",
+    "company_ticker": "TICKER",
+    "call_date": "YYYY-MM-DD",
+    "speaker_name": "Speaker Name",
+    "speaker_role": "Role",
+    "speaker_type": "management|analyst"
+  }
+}
+```
 
-## How It Works
+## Getting Started
 
-1. Create and modify your project using [v0.app](https://v0.app)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+2. Run the development server:
+   ```bash
+   npm run dev
+   ```
+
+3. Open [http://localhost:3000](http://localhost:3000) in your browser
+
+4. Use the "Show Test Response" button to see the source linking in action
+
+## Usage
+
+1. **Search Interface**: Enter your search query
+2. **Results Display**: View the answer with clickable source links `[1]`, `[2]`, etc.
+3. **Source Popup**: Click any source link to see the source content
+4. **Full Document**: Use "View Full Document" to see the complete transcript
+
+## Technical Details
+
+- **Source Parsing**: Uses regex to find `Source=` patterns and convert them to numbered references
+- **Dynamic Routing**: Next.js dynamic routes handle ticker/date combinations
+- **State Management**: React hooks manage popup state and source data
+- **Error Handling**: Graceful fallbacks for missing or invalid data
+- **Responsive Design**: Mobile-friendly UI with proper accessibility

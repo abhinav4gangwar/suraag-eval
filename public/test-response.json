@@ -1,0 +1,6 @@
+{
+  "answer": "Here are the Indian companies mentioned in the provided transcripts as either ODM or EMS:\n\n- Dixon Technologies (India) Limited\n  - Status: EMS (and related EMS-focused discussions)\n  - Evidence: \"For margins, Bharat, because large growth is coming from EMS prescriptive business\"\n  - Source: DIXON 2024-01-31 Atul Lall, Source=/Users/raunit/Desktop/investor-sidekick-data/earnings_calls_processed/processed_data_chunks/flattened_20250815_120346_part_1.jsonl\n\n- IKIO Components\n  - Status: ODM\n  - Evidence: \"This is ODM — this is complete ODM product.\"\n  - Source: IKIO 2025-02-10 Sanjeet Singh, Source=/Users/raunit/Desktop/investor-sidekick-data/earnings_calls_processed/processed_data_chunks/flattened_20250815_120346_part_1.jsonl\n\n- Amber Enterprises Ltd\n  - Status: EMS\n  - Evidence: \"We are a full stack EMS company\"\n  - Source: AMBER 2025-01-24 Jasbir Singh, Source=/Users/raunit/Desktop/investor-sidekick-data/earnings_calls_processed/processed_data_chunks/flattened_20250815_120346_part_1.jsonl\n\nThese companies show clear EMS or ODM focus in their business operations.",
+  "total_time_ms": 15000,
+  "openai_usage": [],
+  "merged_results": []
+}

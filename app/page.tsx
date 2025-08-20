@@ -1,9 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { SearchInterface } from "@/components/search-interface"
+import { SearchInterface, SearchParameters } from "@/components/search-interface"
 import { ResultsDisplay } from "@/components/results-display"
+import { LoadingSteps } from "@/components/loading-steps"
 import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Zap, FileText } from "lucide-react"
 
 export interface OpenAIUsage {
   component: string
@@ -11,6 +14,7 @@ export interface OpenAIUsage {
   prompt_tokens: number
   completion_tokens: number
   cached_tokens: number
+  error?: string
 }
 
 export interface SourceDocument {
@@ -30,6 +34,8 @@ export interface SearchResponse {
   total_time_ms: number
   openai_usage: OpenAIUsage[]
   merged_results: SourceDocument[]
+  semantic_results?: any[]
+  bm25_results?: any[]
 }
 
 export default function HomePage() {
@@ -38,7 +44,70 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null)
   const [debugMode, setDebugMode] = useState(false)
 
-  const handleSearch = async (text: string, debug: boolean) => {
+  // Test response for demonstration
+  const testResponse: SearchResponse = {
+    answer: `Here are the Indian companies that are described as either ODM or EMS (or both) in the provided earnings-call transcripts. For each item, I note whether it's ODM, EMS, or both, with the relevant source(s) cited.
+
+- Macpower CNC Machines Ltd (MACPOWER) — EMS
+  - Evidence: "For EMS in India, very less revenue has been generated…" (Macpower) 
+  - Source: MACPOWER 2024-08-14 (flattened_20250815_140611_part_6.jsonl)
+
+- Dixon Technologies (India) Limited — EMS (and exploring ODM)
+  - Evidence: Explicit reference to progress on the EMS front; mentions ODM/related capabilities or exploration
+  - Sources:
+    - 2024-07-30 (flattened_20250815_142023_part_4.jsonl)
+    - 2024-01-31 (flattened_20250815_140611_part_1.jsonl)
+    - 2025-01-20 (flattened_20250815_142023_part_4.jsonl)  [JV/ODM exploration context]
+
+- IKIO Lighting — ODM (and EMS)
+  - Evidence: "ODM -- this is complete ODM product." and later discussions about EMS mix
+  - Sources:
+    - IKIO 2025-05-14 (flattened_20250815_142023_part_7.jsonl)
+    - IKIO 2024-11-11 (flattened_20250815_120346_part_4.jsonl)
+    - IKIO 2025-02-10 (flattened_20250815_140611_part_4.jsonl)
+
+- Kaynes (Kaynes Technology) — EMS and ODM (and OEM)
+  - Evidence: "ODM and OEM both"; also references to domestic EMS
+  - Sources:
+    - KAYNES 2024-05-27 (flattened_20250815_142023_part_9.jsonl)
+    - KAYNES 2024-05-17 (flattened_20250815_140611_part_5.jsonl)
+
+- Centum Electronics — EMS
+  - Evidence: Discussions on EMS margins and the EMS vs design/manufacture models
+  - Sources:
+    - CENTUM 2024-02-09 (Source=None)
+    - CENTUM 2024-05-24 (Source=None)
+
+- Syrma (Syrma SGS) — EMS with ODM component
+  - Evidence: ODM business mentioned as a portion of the mix
+  - Source:
+    - SYRMA 2024-10-28 (flattened_20250815_140611_part_12.jsonl)
+
+- Sahasra — EMS (and ODM context)
+  - Evidence: Discussion around ODM and EMS mix; mentions ODM as part of the business
+  - Source:
+    - SAHASRA 2024-11-27 (flattened_20250815_140611_part_12.jsonl)
+
+- Tarsons — ODM
+  - Evidence: Discussion of branded vs ODM sales; mentions ODM
+  - Source:
+    - TARSONS 2024-05-31 (flattened_20250815_140611_part_12.jsonl)
+
+- AIMTRON — EMS (EMS-related services are referenced)
+  - Evidence: EMS is discussed as a focus area/topic; company describes EMS-related capabilities
+  - Source:
+    - AIMTRON 2024-11-12 (flattened_20250815_120346_part_4.jsonl)
+
+Notes and caveats
+- Several transcripts discuss ODM/EMS as part of broader business strategies (e.g., Dixon, IKIO, Kaynes). In those cases, I've labeled them as both or as applicable (ODM and/or EMS) based on the explicit mentions in the transcript.
+- Some sources use "Source=None" in the header; I've still listed the company and the disclosed ODM/EMS reference, citing the date and the file where it appears.
+- If you want, I can provide a summarized table with a quick one-line quote for each company and categorize them strictly as ODM, EMS, or Both, along with all cited sources.`,
+    total_time_ms: 0,
+    openai_usage: [],
+    merged_results: []
+  }
+
+  const handleSearch = async (text: string, debug: boolean, parameters: SearchParameters) => {
     setIsLoading(true)
     setError(null)
     setResults(null)
@@ -54,7 +123,11 @@ export default function HomePage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ text, debug }),
+        body: JSON.stringify({
+          text,
+          debug,
+          ...parameters
+        }),
       })
 
       if (!response.ok) {
@@ -71,12 +144,12 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white border-b border-slate-200 shadow-sm">
+      <header className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 py-6">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+            <div className="w-8 h-8 bg-gray-900 rounded-lg flex items-center justify-center">
               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
@@ -87,8 +160,8 @@ export default function HomePage() {
               </svg>
             </div>
             <div>
-              <h1 className="text-2xl font-semibold text-slate-900">Earnings Call Search</h1>
-              <p className="text-sm text-slate-600">AI-powered financial analysis and insights</p>
+              <h1 className="text-2xl font-semibold text-gray-900">Earnings Call Search</h1>
+              <p className="text-sm text-gray-600">AI-powered financial analysis and insights</p>
             </div>
           </div>
         </div>
@@ -99,6 +172,25 @@ export default function HomePage() {
         <div className="space-y-8">
           {/* Search Interface */}
           <Card className="p-6">
+            <div className="flex items-center gap-4">
+              <Button
+                onClick={() => setDebugMode(!debugMode)}
+                variant={debugMode ? "default" : "outline"}
+                className="flex items-center gap-2"
+              >
+                <Zap className="w-4 h-4" />
+                {debugMode ? "Hide" : "Show"} Debug Info
+              </Button>
+              
+              <Button
+                onClick={() => setResults(testResponse)}
+                variant="outline"
+                className="flex items-center gap-2"
+              >
+                <FileText className="w-4 h-4" />
+                Show Test Response
+              </Button>
+            </div>
             <SearchInterface
               onSearch={handleSearch}
               isLoading={isLoading}
@@ -106,6 +198,9 @@ export default function HomePage() {
               onDebugModeChange={setDebugMode}
             />
           </Card>
+
+          {/* Loading Steps */}
+          <LoadingSteps isVisible={isLoading} />
 
           {/* Error State */}
           {error && (
@@ -135,8 +230,8 @@ export default function HomePage() {
           {/* Empty State */}
           {!results && !isLoading && !error && (
             <Card className="p-12 text-center">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -145,8 +240,8 @@ export default function HomePage() {
                   />
                 </svg>
               </div>
-              <h3 className="text-lg font-medium text-slate-900 mb-2">Ready to Search</h3>
-              <p className="text-slate-600 max-w-md mx-auto">
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Ready to Search</h3>
+              <p className="text-gray-600 max-w-md mx-auto">
                 Ask questions about earnings calls, financial performance, or company insights. Our AI will search
                 through transcripts and provide detailed answers with sources.
               </p>
