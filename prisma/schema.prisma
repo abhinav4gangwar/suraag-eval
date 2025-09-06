@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["dev_schema", "public"]
+}
+
+model EarningsCall {
+  id               String                   @id @db.VarChar
+  content          String                   @db.VarChar
+  company_name     String                   @db.VarChar
+  company_ticker   String                   @db.VarChar
+  call_date        String?                  @db.VarChar
+  exchange         String?                  @db.VarChar(20)
+  fiscal_year      String?                  @db.VarChar(10)
+  quarter          String?                  @db.VarChar(10)
+  source_file      String?                  @db.VarChar
+  metadata         Json?
+  embedding        Unsupported("vector")?
+  created_at       DateTime?                @db.Timestamp(6)
+  updated_at       DateTime?                @updatedAt @db.Timestamp(6)
+  content_tsvector Unsupported("tsvector")? @default(dbgenerated("to_tsvector('english'::regconfig, (content)::text)"))
+
+  @@index([company_ticker, call_date], map: "earnings_calls_24_25_company_date_idx")
+  @@index([content_tsvector], map: "earnings_calls_24_25_content_fts_idx", type: Gin)
+  @@index([embedding], map: "earnings_calls_24_25_embedding_diskann_idx")
+  @@index([fiscal_year, quarter], map: "earnings_calls_24_25_fiscal_idx")
+  @@index([metadata], map: "earnings_calls_24_25_metadata_gin_idx", type: Gin)
+  @@index([call_date], map: "ix_earnings_calls_24_25_call_date")
+  @@index([company_name], map: "ix_earnings_calls_24_25_company_name")
+  @@index([company_ticker], map: "ix_earnings_calls_24_25_company_ticker")
+  @@index([fiscal_year], map: "ix_earnings_calls_24_25_fiscal_year")
+  @@index([quarter], map: "ix_earnings_calls_24_25_quarter")
+  @@map("earnings_calls_24_25")
+  @@schema("dev_schema")
+}
+
+/// We could not retrieve columns for the underlying table. Either it has none or you are missing rights to see them. Please check your privileges.
+// model test_items {
+// @@schema("public")
+// }
